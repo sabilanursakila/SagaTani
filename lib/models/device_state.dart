@@ -87,12 +87,17 @@ class DeviceState extends ChangeNotifier {
   bool get putarManual => _sec('control')['putarManual'] == true;
   int get volume => _int(_sec('control')['volume']) ?? 0;
 
-  DateTime? get jadwalManual {
-    final ms = _int(_sec('control')['jadwalManual']);
-    return (ms == null || ms <= 0)
-        ? null
-        : DateTime.fromMillisecondsSinceEpoch(ms);
+  String? _manualTime(String key) {
+    final value = _sec('control')[key];
+    if (value is! String ||
+        !RegExp(r'^(?:[01]\d|2[0-3]):[0-5]\d$').hasMatch(value)) {
+      return null;
+    }
+    return value;
   }
+
+  String? get jadwalManualMulai => _manualTime('jadwalManualMulai');
+  String? get jadwalManualSelesai => _manualTime('jadwalManualSelesai');
 
   /// Indeks untuk layar Pemilihan Suara: -1 = Mode Acak.
   int get soundIndex {
@@ -250,6 +255,9 @@ class DeviceState extends ChangeNotifier {
 
   Future<void> setPutarManual(bool on) => _updateControl({'putarManual': on});
 
-  Future<void> setJadwalManual(DateTime? t) =>
-      _updateControl({'jadwalManual': t?.millisecondsSinceEpoch ?? 0});
+  Future<void> setJadwalManual(String mulai, String selesai) =>
+      _updateControl({
+        'jadwalManualMulai': mulai,
+        'jadwalManualSelesai': selesai,
+      });
 }

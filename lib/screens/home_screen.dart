@@ -25,7 +25,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // Mode & jadwal diambil dari Firebase (devices/R-001/control).
   int get _mode => _dev.isManual ? 1 : 0; // 0 = Otomatis, 1 = Manual
-  DateTime? get _manualTime => _dev.jadwalManual;
+  String? get _manualStart => _dev.jadwalManualMulai;
+  String? get _manualEnd => _dev.jadwalManualSelesai;
 
   static const _cardShadow = [
     BoxShadow(color: AppColors.shadow, blurRadius: 8, offset: Offset(0, 3)),
@@ -440,8 +441,11 @@ class _HomeScreenState extends State<HomeScreen> {
     return AnimatedBuilder(
       animation: AppSettings.instance,
       builder: (context, _) {
-        final t = _manualTime;
-        if (_mode != 1 || t == null) return const SizedBox.shrink();
+        final start = _manualStart;
+        final end = _manualEnd;
+        if (_mode != 1 || start == null || end == null) {
+          return const SizedBox.shrink();
+        }
         return Padding(
           padding: const EdgeInsets.only(top: 10),
           child: Material(
@@ -467,7 +471,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               style: TextStyle(
                                   fontSize: 11, color: context.textSub)),
                           const SizedBox(height: 2),
-                          Text(_fullText(t),
+                          Text('$start – $end',
                               style: const TextStyle(
                                   fontSize: 12, fontWeight: FontWeight.w600)),
                         ],
@@ -528,35 +532,52 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // ---------- Pop up jadwal manual ----------
 
-  Future<void> _openManualDialog() async {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final initial = _manualTime ?? now.add(const Duration(minutes: 5));
-    var date = DateTime(initial.year, initial.month, initial.day);
-    var time = TimeOfDay.fromDateTime(initial);
+  TimeOfDay _parseScheduleTime(String? value, TimeOfDay fallback) {
+    if (value == null) return fallback;
+    final parts = value.split(':');
+    if (parts.length != 2) return fallback;
+    final hour = int.tryParse(parts[0]);
+    final minute = int.tryParse(parts[1]);
+    if (hour == null || minute == null || hour > 23 || minute > 59) {
+      return fallback;
+    }
+    return TimeOfDay(hour: hour, minute: minute);
+  }
 
-    final result = await showDialog<DateTime>(
+  String _clockText(TimeOfDay time) =>
+      '${_two(time.hour)}:${_two(time.minute)}';
+
+  Future<void> _openManualDialog() async {
+    final initialStart = _parseScheduleTime(
+      _manualStart,
+      const TimeOfDay(hour: 18, minute: 0),
+    );
+    final initialEnd = _parseScheduleTime(
+      _manualEnd,
+      const TimeOfDay(hour: 22, minute: 0),
+    );
+    var start = initialStart;
+    var end = initialEnd;
+
+    final result = await showDialog<Map<String, String>>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) {
-          final chosen = DateTime(
-              date.year, date.month, date.day, time.hour, time.minute);
-          final isPast = chosen.isBefore(DateTime.now());
+          final isValid = start.hour != end.hour || start.minute != end.minute;
 
-          Future<void> pickDate() async {
-            final picked = await showDatePicker(
+          Future<void> pickTime(bool isStart) async {
+            final picked = await showTimePicker(
               context: ctx,
-              initialDate: date.isBefore(today) ? today : date,
-              firstDate: today,
-              lastDate: today.add(const Duration(days: 365)),
+              initialTime: isStart ? start : end,
             );
-            if (picked != null) setLocal(() => date = picked);
-          }
-
-          Future<void> pickTime() async {
-            final picked =
-                await showTimePicker(context: ctx, initialTime: time);
-            if (picked != null) setLocal(() => time = picked);
+            if (picked == null) return;
+            setLocal(() {
+              if (isStart) {
+                start = picked;
+              } else {
+                end = picked;
+              }
+            });
           }
 
           return AlertDialog(
@@ -568,37 +589,52 @@ class _HomeScreenState extends State<HomeScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _pickerTile(
-                    Icons.calendar_today_outlined,
-                    _t('Tanggal', 'Date'),
-                    '${date.day} ${_monthName(date)} ${date.year}',
-                    pickDate,
+                    Icons.play_circle_outline,
+                    _t('Jam mulai', 'Start time'),
+                    _clockText(start),
+                    () => pickTime(true),
                   ),
                   const SizedBox(height: 10),
                   _pickerTile(
-                    Icons.access_time,
-                    _t('Jam', 'Time'),
-                    '${_two(time.hour)}:${_two(time.minute)}',
-                    pickTime,
+                    Icons.stop_circle_outlined,
+                    _t('Jam selesai', 'End time'),
+                    _clockText(end),
+                    () => pickTime(false),
                   ),
                   const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      _cell(_t('Hari', 'Day'), _dayName(date)),
-                      _cell(_t('Tgl', 'Date'), '${date.day}'),
-                      _cell(_t('Bulan', 'Month'), _monthName(date)),
-                      _cell(_t('Jam', 'Time'),
-                          '${_two(time.hour)}:${_two(time.minute)}'),
-                    ],
+                  Text(
+                    _t(
+                      'Jadwal berlaku setiap hari. Jam selesai boleh melewati tengah malam.',
+                      'This schedule repeats daily. The end time may pass midnight.',
+                    ),
+                    style: TextStyle(fontSize: 11, color: context.textSub),
                   ),
-                  if (isPast) ...[
-                    const SizedBox(height: 12),
+                  if (!isValid) ...[
+                    const SizedBox(height: 10),
                     Text(
-                      _t('Waktu sudah lewat, pilih waktu yang akan datang.',
-                          'That time has passed, choose a future time.'),
+                      _t('Jam mulai dan selesai tidak boleh sama.',
+                          'Start and end times cannot be the same.'),
                       style: const TextStyle(
                           fontSize: 11, color: Color(0xFFC62828)),
                     ),
                   ],
+                  const SizedBox(height: 14),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: context.softBg,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      '${_t('Aktif', 'Active')}: ${_clockText(start)} – ${_clockText(end)}',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: context.accent,
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -608,11 +644,15 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Text(_t('Batal', 'Cancel')),
               ),
               TextButton(
-                onPressed:
-                    isPast ? null : () => Navigator.of(ctx).pop(chosen),
-                child: Text(_t('Simpan', 'Save'),
+                onPressed: isValid
+                    ? () => Navigator.of(ctx).pop({
+                          'mulai': _clockText(start),
+                          'selesai': _clockText(end),
+                        })
+                    : null,
+                child: Text(_t('Simpan Jadwal', 'Save Schedule'),
                     style: TextStyle(
-                        color: isPast ? null : ctx.accent)),
+                        color: isValid ? ctx.accent : null)),
               ),
             ],
           );
@@ -621,8 +661,8 @@ class _HomeScreenState extends State<HomeScreen> {
     );
 
     if (result != null && mounted) {
-      _dev.setMode('manual');
-      _dev.setJadwalManual(result);
+      await _dev.setMode('manual');
+      await _dev.setJadwalManual(result['mulai']!, result['selesai']!);
     }
   }
 
