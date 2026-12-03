@@ -1,5 +1,4 @@
-import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Pengaturan aplikasi: tema, bahasa, notifikasi, dan sensitivitas sensor.
 /// Notifikasi, bahasa, dan sensitivitas disimpan ke Firebase (users/{uid}/pengaturan).

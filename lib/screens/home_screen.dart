@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/activity_store.dart';
 import '../models/app_settings.dart';
@@ -176,14 +176,14 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _deviceCard() {
     const radius = BorderRadius.all(Radius.circular(18));
     return Container(
-      decoration: BoxDecoration(
+      decoration: const BoxDecoration(
         borderRadius: radius,
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [Color(0xFF0B5B3B), Color(0xFF247B53)],
         ),
-        boxShadow: const [
+        boxShadow: [
           BoxShadow(
             color: Color(0x220B5B3B),
             blurRadius: 16,
@@ -231,10 +231,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     Container(
                       width: 52,
                       height: 52,
-                      decoration: BoxDecoration(
-                        color: const Color(0x20FFFFFF),
-                        borderRadius: BorderRadius.circular(15),
-                        border: Border.all(color: const Color(0x26FFFFFF)),
+                      decoration: const BoxDecoration(
+                        color: Color(0x20FFFFFF),
+                        borderRadius: BorderRadius.all(Radius.circular(15)),
+                        border: Border.fromBorderSide(
+                          BorderSide(color: Color(0x26FFFFFF)),
+                        ),
                       ),
                       child: const Icon(Icons.memory_outlined,
                           size: 28, color: Colors.white),
@@ -245,7 +247,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Tr(
+                          const Tr(
                             'Perangkat Aktif',
                             style: TextStyle(
                               color: Color(0xDFFFFFFF),
@@ -253,16 +255,16 @@ class _HomeScreenState extends State<HomeScreen> {
                               fontWeight: FontWeight.w500,
                             ),
                           ),
-                          SizedBox(height: 2),
+                          const SizedBox(height: 2),
                           Tr(
                             DeviceState.instance.deviceId,
-                            style: TextStyle(
+                            style: const TextStyle(
                               color: Colors.white,
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
-                          SizedBox(height: 5),
+                          const SizedBox(height: 5),
                           Row(
                             children: [
                               Icon(Icons.circle,
@@ -270,10 +272,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                   color: DeviceState.instance.online
                                       ? const Color(0xFF8BE09B)
                                       : const Color(0xFFBDBDBD)),
-                              SizedBox(width: 5),
+                              const SizedBox(width: 5),
                               Tr(
                                 DeviceState.instance.online ? 'Online' : 'Offline',
-                                style: TextStyle(
+                                style: const TextStyle(
                                   color: Color(0xFFB9F1C2),
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
@@ -704,25 +706,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  /// Satu kolom ringkasan (Hari / Tgl / Bulan / Jam) di dalam pop up.
-  Widget _cell(String label, String value) {
-    return Expanded(
-      child: Column(
-        children: [
-          Text(label,
-              style: TextStyle(fontSize: 11, color: context.textSub)),
-          const SizedBox(height: 2),
-          Text(value,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style:
-                  const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-        ],
-      ),
-    );
-  }
-
   Widget _soundPicker() {
     return Material(
       color: context.cardBg,
@@ -752,9 +735,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               const SizedBox(width: 12),
-              Expanded(
+              const Expanded(
                 child: Tr('Daftar Suara',
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 13, fontWeight: FontWeight.w600)),
               ),
               Icon(Icons.arrow_forward, size: 17, color: context.textSub),

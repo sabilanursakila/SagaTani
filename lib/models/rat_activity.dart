@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Status pengusiran tikus. Label ditulis Bahasa Indonesia,
 /// diterjemahkan saat ditampilkan lewat L.t().

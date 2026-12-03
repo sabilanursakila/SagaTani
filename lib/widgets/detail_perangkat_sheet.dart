@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/perangkat.dart';
 import '../theme/app_theme.dart';
@@ -16,7 +16,7 @@ class DetailPerangkatSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hijau = AppColors.online;
+    const hijau = AppColors.online;
     final hijauTua = HSLColor.fromColor(hijau).withLightness(0.22).toColor();
 
     // Spesifikasi dipecah per baris, tanda "•" di depan dibuang.
@@ -50,24 +50,24 @@ class DetailPerangkatSheet extends StatelessWidget {
                         colors: [hijau, hijauTua],
                       ),
                     ),
-                    child: Stack(
+                    child: const Stack(
                       children: [
-                        const Positioned(
+                        Positioned(
                           top: -30,
                           left: -20,
                           child: _Lingkaran(ukuran: 110, alpha: 0.12),
                         ),
-                        const Positioned(
+                        Positioned(
                           top: 20,
                           right: -30,
                           child: _Lingkaran(ukuran: 130, alpha: 0.10),
                         ),
-                        const Positioned(
+                        Positioned(
                           bottom: -40,
                           left: 90,
                           child: _Lingkaran(ukuran: 90, alpha: 0.08),
                         ),
-                        const Positioned(
+                        Positioned(
                           top: 16,
                           left: 0,
                           right: 0,
@@ -96,7 +96,7 @@ class DetailPerangkatSheet extends StatelessWidget {
                 ),
               ],
             ),
-            SizedBox(height: _ukuranGambar / 2 + 14),
+            const SizedBox(height: _ukuranGambar / 2 + 14),
 
             // ===== Nama + label ID =====
             _Muncul(
@@ -260,11 +260,11 @@ class _LabelKode extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.qr_code_2_rounded, size: 16, color: AppColors.online),
+          const Icon(Icons.qr_code_2_rounded, size: 16, color: AppColors.online),
           const SizedBox(width: 6),
           Text(
             kode,
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w700,
               letterSpacing: 0.5,
@@ -315,7 +315,7 @@ class _Seksi extends StatelessWidget {
               const SizedBox(width: 10),
               Text(
                 judul,
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
                   color: AppColors.online,
@@ -343,8 +343,8 @@ class _BarisSpesifikasi extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 1),
+          const Padding(
+            padding: EdgeInsets.only(top: 1),
             child: Icon(
               Icons.check_circle_rounded,
               size: 18,

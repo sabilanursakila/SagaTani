@@ -2,7 +2,7 @@ import '../services/auth_service.dart';
 import 'main_shell.dart';
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/app_settings.dart';
 import '../utils/l10n.dart';

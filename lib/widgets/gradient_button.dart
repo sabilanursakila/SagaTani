@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Tombol hijau bergradasi berbentuk pil, gayanya sama dengan tombol
 /// LANJUT di halaman welcome (ukuran lebih kecil).
