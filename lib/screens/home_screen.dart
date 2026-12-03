@@ -27,25 +27,58 @@ class _HomeScreenState extends State<HomeScreen> {
   int get _mode => _dev.isManual ? 1 : 0; // 0 = Otomatis, 1 = Manual
   String? get _manualStart => _dev.jadwalManualMulai;
   String? get _manualEnd => _dev.jadwalManualSelesai;
+  DateTime? get _manualStartDate => _dev.jadwalManualTanggalMulai;
+  DateTime? get _manualEndDate => _dev.jadwalManualTanggalSelesai;
 
   static const _cardShadow = [
     BoxShadow(color: AppColors.shadow, blurRadius: 8, offset: Offset(0, 3)),
   ];
 
   static const _daysId = [
-    'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu',
+    'Senin',
+    'Selasa',
+    'Rabu',
+    'Kamis',
+    'Jumat',
+    'Sabtu',
+    'Minggu',
   ];
   static const _daysEn = [
-    'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday',
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
     'Sunday',
   ];
   static const _monthsId = [
-    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+    'Januari',
+    'Februari',
+    'Maret',
+    'April',
+    'Mei',
+    'Juni',
+    'Juli',
+    'Agustus',
+    'September',
+    'Oktober',
+    'November',
+    'Desember',
   ];
   static const _monthsEn = [
-    'January', 'February', 'March', 'April', 'May', 'June',
-    'July', 'August', 'September', 'October', 'November', 'December',
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
   ];
 
   // ---------- Bantuan teks & format ----------
@@ -54,6 +87,15 @@ class _HomeScreenState extends State<HomeScreen> {
   String _t(String id, String en) => AppSettings.instance.isEnglish ? en : id;
 
   String _two(int n) => n.toString().padLeft(2, '0');
+
+  DateTime _dateOnly(DateTime date) =>
+      DateTime(date.year, date.month, date.day);
+
+  String _dateKey(DateTime date) =>
+      '${date.year}-${_two(date.month)}-${_two(date.day)}';
+
+  String _dateText(DateTime date) =>
+      '${date.day} ${_monthName(date)} ${date.year}';
 
   String _dayName(DateTime d) => AppSettings.instance.isEnglish
       ? _daysEn[d.weekday - 1]
@@ -132,8 +174,8 @@ class _HomeScreenState extends State<HomeScreen> {
             CircleAvatar(
               radius: 27,
               backgroundColor: context.softBg,
-              child: Icon(Icons.person_outline,
-                  size: 30, color: context.accent),
+              child:
+                  Icon(Icons.person_outline, size: 30, color: context.accent),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -274,7 +316,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                       : const Color(0xFFBDBDBD)),
                               const SizedBox(width: 5),
                               Tr(
-                                DeviceState.instance.online ? 'Online' : 'Offline',
+                                DeviceState.instance.online
+                                    ? 'Online'
+                                    : 'Offline',
                                 style: const TextStyle(
                                   color: Color(0xFFB9F1C2),
                                   fontSize: 11,
@@ -445,7 +489,9 @@ class _HomeScreenState extends State<HomeScreen> {
       builder: (context, _) {
         final start = _manualStart;
         final end = _manualEnd;
-        if (_mode != 1 || start == null || end == null) {
+        final startDate = _manualStartDate;
+        final endDate = _manualEndDate;
+        if (_mode != 1) {
           return const SizedBox.shrink();
         }
         return Padding(
@@ -473,14 +519,23 @@ class _HomeScreenState extends State<HomeScreen> {
                               style: TextStyle(
                                   fontSize: 11, color: context.textSub)),
                           const SizedBox(height: 2),
-                          Text('$start – $end',
-                              style: const TextStyle(
-                                  fontSize: 12, fontWeight: FontWeight.w600)),
+                          Text(
+                            startDate != null && endDate != null
+                                ? '${_dateText(startDate)} – ${_dateText(endDate)}'
+                                : _t('Atur rentang tanggal', 'Set date range'),
+                            style: const TextStyle(
+                                fontSize: 12, fontWeight: FontWeight.w600),
+                          ),
+                          if (start != null && end != null) ...[
+                            const SizedBox(height: 2),
+                            Text('$start – $end',
+                                style: TextStyle(
+                                    fontSize: 11, color: context.textSub)),
+                          ],
                         ],
                       ),
                     ),
-                    Icon(Icons.edit_outlined,
-                        size: 16, color: context.textSub),
+                    Icon(Icons.edit_outlined, size: 16, color: context.textSub),
                   ],
                 ),
               ),
@@ -550,6 +605,16 @@ class _HomeScreenState extends State<HomeScreen> {
       '${_two(time.hour)}:${_two(time.minute)}';
 
   Future<void> _openManualDialog() async {
+    final today = _dateOnly(DateTime.now());
+    final savedStartDate = _manualStartDate;
+    var startDate = savedStartDate != null && !savedStartDate.isBefore(today)
+        ? _dateOnly(savedStartDate)
+        : today;
+    final savedEndDate = _manualEndDate;
+    var endDate = savedEndDate != null && !savedEndDate.isBefore(startDate)
+        ? _dateOnly(savedEndDate)
+        : startDate.add(const Duration(days: 1));
+
     final initialStart = _parseScheduleTime(
       _manualStart,
       const TimeOfDay(hour: 18, minute: 0),
@@ -565,7 +630,28 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) {
-          final isValid = start.hour != end.hour || start.minute != end.minute;
+          final isDateRangeValid = !endDate.isBefore(startDate);
+          final isTimeRangeValid =
+              start.hour != end.hour || start.minute != end.minute;
+          final isValid = isDateRangeValid && isTimeRangeValid;
+
+          Future<void> pickDate(bool isStart) async {
+            final picked = await showDatePicker(
+              context: ctx,
+              initialDate: isStart ? startDate : endDate,
+              firstDate: DateTime(2000),
+              lastDate: DateTime(2100),
+            );
+            if (picked == null) return;
+            setLocal(() {
+              if (isStart) {
+                startDate = _dateOnly(picked);
+                if (endDate.isBefore(startDate)) endDate = startDate;
+              } else {
+                endDate = _dateOnly(picked);
+              }
+            });
+          }
 
           Future<void> pickTime(bool isStart) async {
             final picked = await showTimePicker(
@@ -591,10 +677,24 @@ class _HomeScreenState extends State<HomeScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _pickerTile(
+                    Icons.calendar_month_outlined,
+                    _t('Tanggal mulai', 'Start date'),
+                    _dateText(startDate),
+                    () => pickDate(true),
+                  ),
+                  const SizedBox(height: 10),
+                  _pickerTile(
                     Icons.play_circle_outline,
                     _t('Jam mulai', 'Start time'),
                     _clockText(start),
                     () => pickTime(true),
+                  ),
+                  const SizedBox(height: 10),
+                  _pickerTile(
+                    Icons.calendar_month_outlined,
+                    _t('Tanggal selesai', 'End date'),
+                    _dateText(endDate),
+                    () => pickDate(false),
                   ),
                   const SizedBox(height: 10),
                   _pickerTile(
@@ -606,16 +706,22 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: 14),
                   Text(
                     _t(
-                      'Jadwal berlaku setiap hari. Jam selesai boleh melewati tengah malam.',
-                      'This schedule repeats daily. The end time may pass midnight.',
+                      'Jadwal hanya berlaku pada rentang tanggal ini. Jam yang dipilih berlaku setiap hari dalam rentang tersebut; jam selesai boleh melewati tengah malam.',
+                      'This schedule is limited to these dates. The selected hours apply each day in the range; the end time may pass midnight.',
                     ),
                     style: TextStyle(fontSize: 11, color: context.textSub),
                   ),
                   if (!isValid) ...[
                     const SizedBox(height: 10),
                     Text(
-                      _t('Jam mulai dan selesai tidak boleh sama.',
-                          'Start and end times cannot be the same.'),
+                      _t(
+                        isDateRangeValid
+                            ? 'Jam mulai dan selesai tidak boleh sama.'
+                            : 'Tanggal selesai harus sama atau sesudah tanggal mulai.',
+                        isDateRangeValid
+                            ? 'Start and end times cannot be the same.'
+                            : 'The end date must be on or after the start date.',
+                      ),
                       style: const TextStyle(
                           fontSize: 11, color: Color(0xFFC62828)),
                     ),
@@ -629,9 +735,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Text(
-                      '${_t('Aktif', 'Active')}: ${_clockText(start)} – ${_clockText(end)}',
+                      '${_t('Tanggal', 'Dates')}: ${_dateText(startDate)} – ${_dateText(endDate)}\n${_t('Jam aktif', 'Active hours')}: ${_clockText(start)} – ${_clockText(end)}',
                       style: TextStyle(
-                        fontSize: 13,
+                        fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: context.accent,
                       ),
@@ -648,13 +754,14 @@ class _HomeScreenState extends State<HomeScreen> {
               TextButton(
                 onPressed: isValid
                     ? () => Navigator.of(ctx).pop({
+                          'tanggalMulai': _dateKey(startDate),
                           'mulai': _clockText(start),
+                          'tanggalSelesai': _dateKey(endDate),
                           'selesai': _clockText(end),
                         })
                     : null,
                 child: Text(_t('Simpan Jadwal', 'Save Schedule'),
-                    style: TextStyle(
-                        color: isValid ? ctx.accent : null)),
+                    style: TextStyle(color: isValid ? ctx.accent : null)),
               ),
             ],
           );
@@ -664,7 +771,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
     if (result != null && mounted) {
       await _dev.setMode('manual');
-      await _dev.setJadwalManual(result['mulai']!, result['selesai']!);
+      await _dev.setJadwalManual(
+        tanggalMulai: result['tanggalMulai']!,
+        mulai: result['mulai']!,
+        tanggalSelesai: result['tanggalSelesai']!,
+        selesai: result['selesai']!,
+      );
     }
   }
 
@@ -690,8 +802,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(label,
-                      style: TextStyle(
-                          fontSize: 11, color: context.textSub)),
+                      style: TextStyle(fontSize: 11, color: context.textSub)),
                   const SizedBox(height: 1),
                   Text(value,
                       style: const TextStyle(
@@ -737,8 +848,8 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(width: 12),
               const Expanded(
                 child: Tr('Daftar Suara',
-                    style: TextStyle(
-                        fontSize: 13, fontWeight: FontWeight.w600)),
+                    style:
+                        TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
               ),
               Icon(Icons.arrow_forward, size: 17, color: context.textSub),
             ],
@@ -804,7 +915,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                   decoration: BoxDecoration(
-                      color: activity.status.backgroundFor(context),
+                    color: activity.status.backgroundFor(context),
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Text(

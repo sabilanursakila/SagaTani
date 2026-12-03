@@ -34,8 +34,18 @@ class DeviceState extends ChangeNotifier {
   ];
 
   static const _months = [
-    'jan', 'feb', 'mar', 'apr', 'mei', 'jun',
-    'jul', 'agu', 'sep', 'okt', 'nov', 'des',
+    'jan',
+    'feb',
+    'mar',
+    'apr',
+    'mei',
+    'jun',
+    'jul',
+    'agu',
+    'sep',
+    'okt',
+    'nov',
+    'des',
   ];
 
   /// Alat mengirim heartbeat tiap 10 detik; lewat 45 detik dianggap offline.
@@ -97,6 +107,23 @@ class DeviceState extends ChangeNotifier {
 
   String? get jadwalManualMulai => _manualTime('jadwalManualMulai');
   String? get jadwalManualSelesai => _manualTime('jadwalManualSelesai');
+
+  DateTime? _manualDate(String key) {
+    final value = _sec('control')[key];
+    if (value is! String || !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value)) {
+      return null;
+    }
+    final date = DateTime.tryParse(value);
+    if (date == null || date.toIso8601String().substring(0, 10) != value) {
+      return null;
+    }
+    return DateTime(date.year, date.month, date.day);
+  }
+
+  DateTime? get jadwalManualTanggalMulai =>
+      _manualDate('jadwalManualTanggalMulai');
+  DateTime? get jadwalManualTanggalSelesai =>
+      _manualDate('jadwalManualTanggalSelesai');
 
   /// Indeks untuk layar Pemilihan Suara: -1 = Mode Acak.
   int get soundIndex {
@@ -254,9 +281,16 @@ class DeviceState extends ChangeNotifier {
 
   Future<void> setPutarManual(bool on) => _updateControl({'putarManual': on});
 
-  Future<void> setJadwalManual(String mulai, String selesai) =>
+  Future<void> setJadwalManual({
+    required String tanggalMulai,
+    required String mulai,
+    required String tanggalSelesai,
+    required String selesai,
+  }) =>
       _updateControl({
+        'jadwalManualTanggalMulai': tanggalMulai,
         'jadwalManualMulai': mulai,
+        'jadwalManualTanggalSelesai': tanggalSelesai,
         'jadwalManualSelesai': selesai,
       });
 }
