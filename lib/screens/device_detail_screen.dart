@@ -24,8 +24,19 @@ class DeviceDetailScreen extends StatelessWidget {
 
   List<_InfoItem> _items() {
     final d = DeviceState.instance;
+    final sensorAktif = d.sensorAktifTersimpan;
+    final statusSensor = sensorAktif == null
+        ? 'Belum ada data'
+        : '${sensorAktif ? 'Aktif' : 'Nonaktif'}${d.online ? '' : ' (data terakhir)'}';
     return [
-      _InfoItem(Icons.sensors, 'Sensor', d.sensorAktif ? 'Aktif' : 'Nonaktif'),
+      _InfoItem(Icons.sensors, 'Status Sensor', statusSensor),
+      _InfoItem(Icons.motion_photos_on_outlined, 'Deteksi PIR Gabungan', d.pirText),
+      _InfoItem(Icons.sensors_outlined, 'PIR 1 (GPIO 27)', d.pir1Text),
+      _InfoItem(Icons.sensors_outlined, 'PIR 2 (GPIO 26)', d.pir2Text),
+      _InfoItem(Icons.light_mode_outlined, 'Nilai LDR', d.ldrText),
+      _InfoItem(Icons.wb_twilight_outlined, 'Kondisi Cahaya', d.cahayaText),
+      _InfoItem(Icons.update, 'Data Sensor Terakhir', d.dataSensorTerakhirText),
+      _InfoItem(Icons.tune, 'Mode Operasi', d.mode),
       _InfoItem(Icons.volume_up_outlined, 'Suara yang Diputar', d.suaraText),
       _InfoItem(Icons.volume_down_outlined, 'Volume Suara', d.volumeText),
       _InfoItem(Icons.battery_full, 'Baterai', d.bateraiLabel),
@@ -65,8 +76,50 @@ class DeviceDetailScreen extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               _deviceHeader(context),
+              if (!DeviceState.instance.online) ...[
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: context.softBg,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: context.lineColor),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.info_outline, color: context.accent, size: 18),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Tr(
+                          'Perangkat offline. Data sensor yang tampil adalah data terakhir yang tersimpan di Firebase.',
+                          style: TextStyle(
+                            color: context.textSub,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 20),
               for (final item in _items()) _infoCard(context, item),
+              if (DeviceState.instance.deviceId.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () => _hapusPerangkat(context, onBack),
+                    icon: const Icon(Icons.link_off_outlined),
+                    label: const Tr('Hapus perangkat dari akun'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.red.shade700,
+                      side: BorderSide(color: Colors.red.shade300),
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -163,5 +216,51 @@ class DeviceDetailScreen extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+Future<void> _hapusPerangkat(
+  BuildContext context,
+  VoidCallback? onBack,
+) async {
+  final setuju = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Tr('Hapus tautan perangkat?'),
+      content: const Tr(
+        'Perangkat akan dilepas dari akun ini. Perangkat fisik dan datanya tidak dihapus.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: const Tr('Batal'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: const Tr('Hapus perangkat'),
+        ),
+      ],
+    ),
+  );
+  if (setuju != true || !context.mounted) return;
+
+  final error = await DeviceState.instance.hapusPerangkat();
+  if (!context.mounted) return;
+  final messenger = ScaffoldMessenger.of(context);
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Tr(error == null
+            ? 'Perangkat berhasil dilepas dari akun ini.'
+            : 'Gagal melepas perangkat. Periksa izin Firebase.'),
+      ),
+    );
+  if (error == null) {
+    if (onBack != null) {
+      onBack!();
+    } else {
+      Navigator.of(context).maybePop();
+    }
   }
 }

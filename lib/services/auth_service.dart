@@ -85,6 +85,7 @@ class AuthService {
       'notifikasi': s.notifications,
       'bahasa': s.isEnglish ? 'en' : 'id',
       'sensitivitas': const ['rendah', 'sedang', 'tinggi'][s.sensitivity],
+      'temaGelap': s.isDark,
     };
   }
 
@@ -121,7 +122,8 @@ class AuthService {
         'nama': name.trim(),
         'kontak': contact.trim(),
         'role': 'Pengguna',
-        'pengaturan': _settingsMap(),
+        // Akun baru selalu dimulai dengan tema terang.
+        'pengaturan': {..._settingsMap(), 'temaGelap': false},
       }).timeout(const Duration(seconds: 8));
     } catch (_) {}
     await _muatProfil();
@@ -161,11 +163,16 @@ class AuthService {
 
     UserSession.instance.register(name: nama, contact: kontak);
 
-    // Terapkan pengaturan tersimpan (notifikasi, bahasa, sensitivitas).
+    // Terapkan pengaturan tersimpan untuk akun aktif. Profil lama tanpa
+    // pengaturan dimulai dengan nilai bawaan, termasuk tema terang.
     final p = data?['pengaturan'];
     if (p is Map) {
       AppSettings.instance.loadFrom(Map<String, dynamic>.from(p));
-    } else if (data == null) {
+    } else {
+      AppSettings.instance.loadFrom({});
+    }
+
+    if (data == null) {
       // Akun belum punya profil di database: buat profil awal.
       try {
         await ref.set({

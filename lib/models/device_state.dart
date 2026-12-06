@@ -81,6 +81,44 @@ class DeviceState extends ChangeNotifier {
   }
 
   bool get sensorAktif => online && _sec('sensor')['aktif'] == true;
+  bool? get sensorAktifTersimpan {
+    final value = _sec('sensor')['aktif'];
+    return value is bool ? value : null;
+  }
+
+  bool? _sensorBool(String key) {
+    final value = _sec('sensor')[key];
+    return value is bool ? value : null;
+  }
+
+  String _sensorStateText(String key) {
+    final value = _sensorBool(key);
+    if (value == null) return 'Belum ada data';
+    return value ? 'Gerakan' : 'Tenang';
+  }
+
+  String get pirText => _sensorStateText('pir');
+  String get pir1Text => _sensorStateText('pir1');
+  String get pir2Text => _sensorStateText('pir2');
+
+  String get ldrText {
+    final value = _int(_sec('sensor')['ldr']);
+    return value == null ? 'Belum ada data' : value.toString();
+  }
+
+  String get cahayaText {
+    final value = _sec('sensor')['cahaya'];
+    return value is String ? value : 'Belum ada data';
+  }
+
+  String get dataSensorTerakhirText {
+    final timestamp = _int(_sec('sensor')['updatedAt']);
+    if (timestamp == null || timestamp <= 0) return 'Belum ada data';
+    final date = DateTime.fromMillisecondsSinceEpoch(timestamp);
+    String two(int value) => value.toString().padLeft(2, '0');
+    return '${two(date.day)}/${two(date.month)}/${date.year} ${two(date.hour)}:${two(date.minute)}';
+  }
+
   bool get suaraBerjalan => online && _sec('status')['suaraBerjalan'] == true;
   int? get baterai => _int(_sec('status')['baterai']);
   String get bateraiText => baterai == null ? '-' : '$baterai%';
@@ -92,7 +130,11 @@ class DeviceState extends ChangeNotifier {
 
   /// true = alat memilih suara sendiri (Fuzzy + MAB), tampil sebagai "Mode Acak".
   bool get adaptif => _sec('control')['adaptif'] != false;
+  bool get acak => _sec('control')['acak'] == true;
+  bool get soundRandom => mode == 'otomatis' || adaptif || acak;
   String get soundId => (_sec('control')['soundId'] ?? 'elang').toString();
+  String get soundIdManual =>
+      (_sec('control')['soundIdManual'] ?? soundId).toString();
   bool get putarManual => _sec('control')['putarManual'] == true;
   int get volume => _int(_sec('control')['volume']) ?? 0;
 
@@ -127,8 +169,8 @@ class DeviceState extends ChangeNotifier {
 
   /// Indeks untuk layar Pemilihan Suara: -1 = Mode Acak.
   int get soundIndex {
-    if (adaptif) return SoundSettings.randomMode;
-    final i = soundIds.indexOf(soundId);
+    if (soundRandom) return SoundSettings.randomMode;
+    final i = soundIds.indexOf(soundIdManual);
     return i < 0 ? 0 : i;
   }
 
@@ -243,6 +285,32 @@ class DeviceState extends ChangeNotifier {
     return null;
   }
 
+  /// Melepas tautan perangkat hanya dari akun yang sedang login.
+  Future<String?> hapusPerangkat() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final id = deviceId;
+    if (uid == null) return 'belum_login';
+    if (id.isEmpty) return 'belum_terhubung';
+    try {
+      final db = FirebaseService.db;
+      await db.ref('devices/$id/members/$uid').remove().timeout(
+            const Duration(seconds: 8),
+          );
+      await db.ref('users/$uid/devices/$id').remove().timeout(
+            const Duration(seconds: 8),
+          );
+      await stop();
+      deviceId = '';
+      error = 'belum_terhubung';
+      notifyListeners();
+      return null;
+    } on FirebaseException catch (e) {
+      return e.code;
+    } catch (_) {
+      return 'gagal';
+    }
+  }
+
   Future<void> stop() async {
     await _sub?.cancel();
     _sub = null;
@@ -292,21 +360,39 @@ class DeviceState extends ChangeNotifier {
   }
 
   /// m: 'otomatis' atau 'manual'.
-  Future<void> setMode(String m) => _updateControl({
-        'mode': m,
-        if (m == 'otomatis') 'putarManual': false,
+  Future<void> setMode(String m) {
+    if (m == 'otomatis') {
+      return _updateControl({
+        'mode': 'otomatis',
+        'adaptif': false,
+        'acak': true,
+        'putarManual': false,
       });
+    }
+    return _updateControl({
+      'mode': 'manual',
+      'adaptif': false,
+      'acak': false,
+      'soundId': soundIdManual,
+    });
+  }
 
   /// index -1 = Mode Acak (alat memilih sendiri). Selain itu suara tetap.
   Future<void> setSoundIndex(int index) {
     if (index == SoundSettings.randomMode) {
-      return _updateControl({'adaptif': true, 'acak': false});
+      return _updateControl({'adaptif': false, 'acak': true});
     }
-    return _updateControl({
-      'adaptif': false,
-      'acak': false,
-      'soundId': soundIds[index],
-    });
+    if (index < 0 || index >= soundIds.length) return Future.value();
+    final selectedSound = soundIds[index];
+    if (mode == 'manual') {
+      return _updateControl({
+        'soundIdManual': selectedSound,
+        'soundId': selectedSound,
+        'adaptif': false,
+        'acak': false,
+      });
+    }
+    return _updateControl({'soundIdManual': selectedSound});
   }
 
   Future<void> setPutarManual(bool on) => _updateControl({'putarManual': on});

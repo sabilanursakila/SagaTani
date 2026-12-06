@@ -1,5 +1,9 @@
+import 'dart:async';
+
+import 'package:audioplayers/audioplayers.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../models/device_state.dart';
 import '../models/sound_settings.dart';
 import '../theme/app_theme.dart';
 import '../widgets/icon_badge.dart';
@@ -11,7 +15,8 @@ class _Sound {
   final String note;
   final String emoji; // dipakai jika file gambar belum ada
   final String image;
-  const _Sound(this.name, this.note, this.emoji, this.image);
+  final String audio;
+  const _Sound(this.name, this.note, this.emoji, this.image, this.audio);
 }
 
 /// Halaman Pemilihan Suara: pilih satu suara predator atau Mode Acak.
@@ -25,27 +30,82 @@ class SoundSelectionScreen extends StatefulWidget {
 class _SoundSelectionScreenState extends State<SoundSelectionScreen> {
   final _settings = SoundSettings.instance;
   int? _playing; // suara yang sedang "diputar" untuk pratinjau
+  bool _paused = false;
+  late final AudioPlayer _previewPlayer;
+  StreamSubscription<void>? _previewComplete;
 
   static const _sounds = [
     _Sound('Suara Elang', 'Paling efektif (rekomendasi)', '🦅',
-        'assets/images/suara_elang.png'),
+        'assets/images/suara_elang.png', 'sounds/elang.mp3'),
     _Sound('Suara Burung Hantu', 'Rekomendasi', '🦉',
-        'assets/images/suara_burung_hantu.png'),
+        'assets/images/suara_burung_hantu.png', 'sounds/burung_hantu.mp3'),
     _Sound('Suara Rubah', 'Rekomendasi', '🦊',
-        'assets/images/suara_rubah.png'),
+        'assets/images/suara_rubah.png', 'sounds/rubah.mp3'),
     _Sound('Suara Ular', 'Rekomendasi', '🐍',
-        'assets/images/suara_ular.png'),
+        'assets/images/suara_ular.png', 'sounds/ular.mp3'),
     _Sound('Suara Anjing', 'Rekomendasi', '🐕',
-        'assets/images/suara_anjing.png'),
+        'assets/images/suara_anjing.png', 'sounds/anjing.mp3'),
   ];
 
-  void _togglePlay(int index) {
-    // TODO: putar audio pratinjau (mis. paket audioplayers).
-    setState(() => _playing = _playing == index ? null : index);
+  @override
+  void initState() {
+    super.initState();
+    _previewPlayer = AudioPlayer();
+    _previewComplete = _previewPlayer.onPlayerComplete.listen((_) {
+      if (!mounted) return;
+      setState(() {
+        _playing = null;
+        _paused = false;
+      });
+    });
   }
 
-  void _pickRandom() {
-    setState(() => _playing = null);
+  Future<void> _togglePlay(int index) async {
+    if (_playing == index) {
+      if (_paused) {
+        await _previewPlayer.resume();
+      } else {
+        await _previewPlayer.pause();
+      }
+      if (mounted) setState(() => _paused = !_paused);
+      return;
+    }
+
+    await _previewPlayer.stop();
+    if (!mounted) return;
+    setState(() {
+      _playing = index;
+      _paused = false;
+    });
+
+    try {
+      await _previewPlayer.play(AssetSource(_sounds[index].audio));
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _playing = null;
+        _paused = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Pratinjau suara gagal diputar.')),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    unawaited(_previewComplete?.cancel());
+    unawaited(_previewPlayer.dispose());
+    super.dispose();
+  }
+
+  Future<void> _pickRandom() async {
+    await _previewPlayer.stop();
+    if (!mounted) return;
+    setState(() {
+      _playing = null;
+      _paused = false;
+    });
     _settings.selectRandom();
   }
 
@@ -55,7 +115,7 @@ class _SoundSelectionScreenState extends State<SoundSelectionScreen> {
       backgroundColor: context.pageBg,
       body: SafeArea(
         child: AnimatedBuilder(
-          animation: _settings,
+          animation: Listenable.merge([_settings, DeviceState.instance]),
           builder: (context, _) => ListView(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
             children: [
@@ -103,8 +163,11 @@ class _SoundSelectionScreenState extends State<SoundSelectionScreen> {
 
   Widget _soundRow(int i) {
     final s = _sounds[i];
-    final selected = _settings.selected == i;
-    final playing = _playing == i;
+    final canChooseSound = DeviceState.instance.mode == 'manual';
+    final selected = canChooseSound &&
+        !DeviceState.instance.soundRandom &&
+        _settings.selected == i;
+    final playing = _playing == i && !_paused;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Material(
@@ -119,7 +182,7 @@ class _SoundSelectionScreenState extends State<SoundSelectionScreen> {
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
-          onTap: () => _settings.select(i),
+          onTap: canChooseSound ? () => _settings.select(i) : null,
           child: Padding(
             padding: const EdgeInsets.all(10),
             child: Row(
@@ -215,7 +278,7 @@ class _SoundSelectionScreenState extends State<SoundSelectionScreen> {
   }
 
   Widget _randomCard() {
-    final on = _settings.isRandom;
+    final on = DeviceState.instance.soundRandom;
     return Material(
       // Putih seperti kartu suara hewan; hijau muda hanya saat dipilih.
       color: on ? context.softBg : context.cardBg,

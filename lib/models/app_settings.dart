@@ -15,6 +15,8 @@ class AppSettings extends ChangeNotifier {
 
   /// Memuat pengaturan dari Firebase tanpa menyimpannya kembali.
   void loadFrom(Map<String, dynamic> m) {
+    // Tema milik akun aktif; akun baru/akun lama tanpa nilai selalu terang.
+    _dark = m['temaGelap'] == true;
     final n = m['notifikasi'];
     if (n is bool) _notifications = n;
     final b = m['bahasa'];
@@ -67,5 +69,6 @@ class AppSettings extends ChangeNotifier {
     if (_dark == v) return;
     _dark = v;
     notifyListeners();
+    onPersist?.call({'temaGelap': v});
   }
 }
