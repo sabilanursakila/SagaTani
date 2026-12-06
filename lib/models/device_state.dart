@@ -51,7 +51,7 @@ class DeviceState extends ChangeNotifier {
   /// Alat mengirim heartbeat tiap 10 detik; lewat 45 detik dianggap offline.
   static const onlineTimeoutMs = 45000;
 
-  String deviceId = FirebaseService.deviceId;
+  String deviceId = '';
 
   /// null = baik. 'belum_terhubung' = akun belum menjadi anggota perangkat.
   String? error;
@@ -172,6 +172,30 @@ class DeviceState extends ChangeNotifier {
     SoundSettings.onUserSelect = setSoundIndex;
 
     final db = FirebaseService.db;
+    deviceId = '';
+    try {
+      final links = await db.ref('users/$uid/devices').get();
+      final value = links.value;
+      if (value is Map) {
+        for (final entry in value.entries) {
+          if (entry.value == true) {
+            deviceId = entry.key.toString();
+            break;
+          }
+        }
+      }
+    } catch (e) {
+      error = 'izin';
+      debugPrint('DeviceState: gagal membaca daftar perangkat ($e)');
+      notifyListeners();
+      return;
+    }
+    if (deviceId.isEmpty) {
+      error = 'belum_terhubung';
+      notifyListeners();
+      return;
+    }
+
     _offsetSub = db.ref('.info/serverTimeOffset').onValue.listen((e) {
       final v = e.snapshot.value;
       if (v is num) _offset = v.toInt();
@@ -193,19 +217,21 @@ class DeviceState extends ChangeNotifier {
         Timer.periodic(const Duration(seconds: 5), (_) => notifyListeners());
   }
 
-  /// Bergabung ke perangkat memakai kode dari info/kodePair.
+  /// Menghubungkan akun ke perangkat memakai ID rahasia perangkat.
   /// Mengembalikan null jika berhasil, atau kode error.
-  Future<String?> gabung(String kode) async {
+  Future<String?> gabung(String idPerangkat) async {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) return 'belum_login';
+    final id = idPerangkat.trim();
+    if (!RegExp(r'^[A-Za-z0-9_-]{1,40}$').hasMatch(id)) return 'kode_salah';
     try {
       final db = FirebaseService.db;
       await db
-          .ref('devices/$deviceId/members/$uid')
-          .set(kode)
+          .ref('devices/$id/members/$uid')
+          .set(id)
           .timeout(const Duration(seconds: 8));
       await db
-          .ref('users/$uid/devices/$deviceId')
+          .ref('users/$uid/devices/$id')
           .set(true)
           .timeout(const Duration(seconds: 8));
     } on FirebaseException catch (e) {
@@ -247,6 +273,10 @@ class DeviceState extends ChangeNotifier {
   // ---------- Perintah ke perangkat ----------
 
   Future<void> _updateControl(Map<String, Object?> values) async {
+    if (deviceId.isEmpty) {
+      debugPrint('Perintah diabaikan: akun belum menghubungkan perangkat.');
+      return;
+    }
     // Tampilkan perubahan seketika, lalu kirim ke Firebase.
     final c = Map<String, dynamic>.from(_sec('control'))..addAll(values);
     _d = {..._d, 'control': c};

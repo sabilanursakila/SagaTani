@@ -299,7 +299,9 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           const SizedBox(height: 2),
                           Tr(
-                            DeviceState.instance.deviceId,
+                            DeviceState.instance.deviceId.isEmpty
+                                ? 'Belum terhubung'
+                                : DeviceState.instance.deviceId,
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 16,

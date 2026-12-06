@@ -54,13 +54,13 @@ class DeviceListScreen extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '1 ${L.t('perangkat')}',
+                  '${dev.deviceId.isEmpty ? 0 : 1} ${L.t('perangkat')}',
                   style: TextStyle(color: context.textSub, fontSize: 12),
                 ),
               ],
             ),
             const SizedBox(height: 12),
-            Material(
+            if (dev.deviceId.isNotEmpty) Material(
               color: context.cardBg,
               borderRadius: BorderRadius.circular(14),
               elevation: 2,
@@ -190,11 +190,42 @@ class DeviceListScreen extends StatelessWidget {
                 ),
               ),
             ),
+            if (dev.deviceId.isEmpty)
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: context.cardBg,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: context.lineColor),
+                ),
+                child: Column(
+                  children: [
+                    Icon(Icons.devices_outlined,
+                        size: 34, color: context.accent),
+                    const SizedBox(height: 10),
+                    Text(
+                      L.t('Belum ada perangkat terhubung'),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: context.textMain,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      L.t('Masukkan ID perangkat untuk mulai menghubungkan.'),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: context.textSub, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
             const SizedBox(height: 16),
             OutlinedButton.icon(
               onPressed: () => _hubungkanPerangkat(context),
               icon: const Icon(Icons.link, size: 18),
-              label: Text(L.t('Hubungkan perangkat dengan kode')),
+              label: Text(L.t('Hubungkan perangkat dengan ID')),
             ),
           ],
         ),
@@ -249,15 +280,15 @@ class _DeviceStat extends StatelessWidget {
 /// Dialog untuk memasukkan kode perangkat (info/kodePair di Firebase).
 Future<void> _hubungkanPerangkat(BuildContext context) async {
   final ctrl = TextEditingController();
-  final kode = await showDialog<String>(
+  final idPerangkat = await showDialog<String>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(L.t('Hubungkan Perangkat'),
+      title: Text(L.t('Hubungkan Perangkat dengan ID'),
           style: const TextStyle(fontSize: 16)),
       content: TextField(
         controller: ctrl,
         autofocus: true,
-        decoration: InputDecoration(hintText: L.t('Masukkan kode perangkat')),
+        decoration: InputDecoration(hintText: L.t('Masukkan ID perangkat')),
       ),
       actions: [
         TextButton(
@@ -271,14 +302,14 @@ Future<void> _hubungkanPerangkat(BuildContext context) async {
       ],
     ),
   );
-  if (kode == null || kode.isEmpty) return;
+  if (idPerangkat == null || idPerangkat.isEmpty) return;
 
-  final err = await DeviceState.instance.gabung(kode);
+  final err = await DeviceState.instance.gabung(idPerangkat);
   if (!context.mounted) return;
   final pesan = err == null
       ? 'Berhasil terhubung ke perangkat ${DeviceState.instance.deviceId}.'
       : (err == 'kode_salah'
-          ? 'Kode perangkat tidak valid.'
+          ? 'ID perangkat tidak valid atau akses ditolak.'
           : 'Gagal menghubungkan perangkat.');
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
