@@ -258,7 +258,7 @@ Future<void> _hapusPerangkat(
     );
   if (error == null) {
     if (onBack != null) {
-      onBack!();
+      onBack();
     } else {
       Navigator.of(context).maybePop();
     }
