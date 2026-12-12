@@ -4,6 +4,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import '../models/perangkat.dart';
 import '../utils/l10n.dart';
 import '../widgets/detail_perangkat_sheet.dart';
+import 'unity_ar_screen.dart';
 
 class ScanScreen extends StatefulWidget {
   const ScanScreen({super.key});
@@ -39,7 +40,17 @@ class _ScanScreenState extends State<ScanScreen>
     if (DateTime.now().isBefore(_abaikanSampai)) return;
     if (capture.barcodes.isEmpty) return;
 
-    final perangkat = dataPerangkat[capture.barcodes.first.rawValue];
+    final qrValue = capture.barcodes.first.rawValue?.trim();
+    if (qrValue == null || qrValue.isEmpty) return;
+
+    // QR pada marker AR Saga Tani berisi PERANGKAT-001.
+    // QR komponen lain tetap membuka lembar spesifikasi seperti sebelumnya.
+    if (qrValue == 'PERANGKAT-001') {
+      await _bukaPengalamanAr();
+      return;
+    }
+
+    final perangkat = dataPerangkat[qrValue];
     if (perangkat == null) return; // QR tidak dikenal, abaikan
 
     _popupTampil = true;
@@ -50,9 +61,28 @@ class _ScanScreenState extends State<ScanScreen>
       builder: (_) => DetailPerangkatSheet(perangkat: perangkat),
     );
 
-    // Popup sudah ditutup: beri jeda sebelum boleh scan lagi.
+    if (!mounted) return;
     _popupTampil = false;
     _abaikanSampai = DateTime.now().add(_jeda);
+  }
+
+  Future<void> _bukaPengalamanAr() async {
+    _popupTampil = true;
+    try {
+      await controller.stop();
+      if (!mounted) return;
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => const UnityArScreen(),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        _abaikanSampai = DateTime.now().add(_jeda);
+        _popupTampil = false;
+        await controller.start();
+      }
+    }
   }
 
   @override

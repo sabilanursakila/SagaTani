@@ -5,6 +5,7 @@ import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/foundation.dart';
 
 import '../services/firebase_service.dart';
+import '../utils/l10n.dart';
 import 'activity_store.dart';
 import 'sound_settings.dart';
 
@@ -55,6 +56,11 @@ class DeviceState extends ChangeNotifier {
 
   /// null = baik. 'belum_terhubung' = akun belum menjadi anggota perangkat.
   String? error;
+  String? _lastControlError;
+  int _controlErrorRevision = 0;
+
+  String? get lastControlError => _lastControlError;
+  int get controlErrorRevision => _controlErrorRevision;
 
   Map<String, dynamic> _d = {};
   int _offset = 0; // selisih jam HP dengan jam server Firebase (ms)
@@ -340,15 +346,36 @@ class DeviceState extends ChangeNotifier {
 
   // ---------- Perintah ke perangkat ----------
 
+  String _controlFailureMessage(Object error) {
+    if (error is StateError && error.message == 'device_not_linked') {
+      return L.t('Hubungkan perangkat terlebih dahulu sebelum mengirim perintah.');
+    }
+    if (error is FirebaseException && error.code == 'permission-denied') {
+      return L.t(
+        'Firebase menolak perintah. Periksa aturan akses dan tautan perangkat.',
+      );
+    }
+    if (error is TimeoutException ||
+        (error is FirebaseException &&
+            const {'unavailable', 'network-error', 'disconnected'}
+                .contains(error.code))) {
+      return L.t('Firebase belum mengonfirmasi perintah. Periksa koneksi.');
+    }
+    return L.t('Perintah gagal dikirim ke Firebase. Coba lagi.');
+  }
+
+  void _reportControlFailure(Object cause) {
+    _lastControlError = _controlFailureMessage(cause);
+    _controlErrorRevision++;
+    notifyListeners();
+  }
+
   Future<void> _updateControl(Map<String, Object?> values) async {
     if (deviceId.isEmpty) {
-      debugPrint('Perintah diabaikan: akun belum menghubungkan perangkat.');
+      _reportControlFailure(StateError('device_not_linked'));
       return;
     }
-    // Tampilkan perubahan seketika, lalu kirim ke Firebase.
-    final c = Map<String, dynamic>.from(_sec('control'))..addAll(values);
-    _d = {..._d, 'control': c};
-    notifyListeners();
+    _lastControlError = null;
     try {
       await FirebaseService.db
           .ref('devices/$deviceId/control')
@@ -356,7 +383,14 @@ class DeviceState extends ChangeNotifier {
           .timeout(const Duration(seconds: 8));
     } catch (e) {
       debugPrint('Gagal mengirim perintah: $e');
+      _reportControlFailure(e);
+      return;
     }
+
+    // Terapkan ke UI hanya setelah Firebase menerima penulisan.
+    final c = Map<String, dynamic>.from(_sec('control'))..addAll(values);
+    _d = {..._d, 'control': c};
+    notifyListeners();
   }
 
   /// m: 'otomatis' atau 'manual'.
@@ -378,21 +412,29 @@ class DeviceState extends ChangeNotifier {
   }
 
   /// index -1 = Mode Acak (alat memilih sendiri). Selain itu suara tetap.
-  Future<void> setSoundIndex(int index) {
+  Future<void> setSoundIndex(int index) async {
     if (index == SoundSettings.randomMode) {
-      return _updateControl({'adaptif': false, 'acak': true});
+      await _updateControl({'adaptif': false, 'acak': true});
+      if (_lastControlError != null) {
+        SoundSettings.instance.applyRemote(soundIndex);
+      }
+      return;
     }
-    if (index < 0 || index >= soundIds.length) return Future.value();
+    if (index < 0 || index >= soundIds.length) return;
     final selectedSound = soundIds[index];
     if (mode == 'manual') {
-      return _updateControl({
+      await _updateControl({
         'soundIdManual': selectedSound,
         'soundId': selectedSound,
         'adaptif': false,
         'acak': false,
       });
+    } else {
+      await _updateControl({'soundIdManual': selectedSound});
     }
-    return _updateControl({'soundIdManual': selectedSound});
+    if (_lastControlError != null) {
+      SoundSettings.instance.applyRemote(soundIndex);
+    }
   }
 
   Future<void> setPutarManual(bool on) => _updateControl({'putarManual': on});

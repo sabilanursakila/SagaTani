@@ -2,10 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../models/app_settings.dart';
-import '../models/user_session.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
-import '../utils/google_auth_service.dart';
 import '../utils/l10n.dart';
 import '../utils/validators.dart';
 import '../widgets/gradient_button.dart';
@@ -27,7 +25,6 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passCtrl = TextEditingController();
   bool _remember = true;
   bool _obscure = true;
-  bool _googleLoading = false;
   bool _loading = false;
 
   // Warna gradasi header mode terang (gelap -> terang)
@@ -73,6 +70,112 @@ class _LoginScreenState extends State<LoginScreen> {
       ..showSnackBar(SnackBar(content: Text(msg)));
   }
 
+  Future<void> _forgotPassword() async {
+    final emailCtrl = TextEditingController(
+      text: _emailCtrl.text.trim().contains('@') ? _emailCtrl.text.trim() : '',
+    );
+    var sending = false;
+    var sent = false;
+    String? errorText;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: Text(_t('Lupa password?', 'Forgot password?')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(_t(
+                'Masukkan email aktif untuk menerima tautan pemulihan.',
+                'Enter an active email address to receive a recovery link.',
+              )),
+              const SizedBox(height: 12),
+              TextField(
+                controller: emailCtrl,
+                keyboardType: TextInputType.emailAddress,
+                autofocus: true,
+                decoration: InputDecoration(
+                  labelText: L.t('Email'),
+                  errorText: errorText,
+                ),
+                onChanged: (_) {
+                  if (errorText != null) {
+                    setDialogState(() => errorText = null);
+                  }
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: sending ? null : () => Navigator.pop(dialogContext),
+              child: Text(L.t('Batal')),
+            ),
+            TextButton(
+              onPressed: sending
+                  ? null
+                  : () async {
+                      final email = emailCtrl.text.trim();
+                      if (!email.contains('@')) {
+                        setDialogState(() => errorText = _t(
+                              'Masukkan alamat email, bukan username atau nomor HP.',
+                              'Enter an email address, not a username or phone number.',
+                            ));
+                        return;
+                      }
+                      setDialogState(() {
+                        sending = true;
+                        errorText = null;
+                      });
+                      try {
+                        await AuthService.instance.sendPasswordReset(email);
+                        sent = true;
+                        if (dialogContext.mounted) {
+                          Navigator.pop(dialogContext);
+                        }
+                      } on AuthFailure catch (e) {
+                        if (dialogContext.mounted) {
+                          setDialogState(() {
+                            errorText = e.message;
+                            sending = false;
+                          });
+                        }
+                      } catch (_) {
+                        if (dialogContext.mounted) {
+                          setDialogState(() {
+                            errorText = _t(
+                              'Gagal mengirim email pemulihan. Periksa koneksi lalu coba lagi.',
+                              'Could not send the recovery email. Check your connection and try again.',
+                            );
+                            sending = false;
+                          });
+                        }
+                      }
+                    },
+              child: sending
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text(_t('Kirim tautan', 'Send link')),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    emailCtrl.dispose();
+    if (sent && mounted) {
+      _snack(_t(
+        'Tautan pemulihan sudah dikirim. Periksa kotak masuk email.',
+        'The recovery link was sent. Check your email inbox.',
+      ));
+    }
+  }
+
   Future<void> _login() async {
     // Berhenti di sini jika ada isian yang belum valid (pesan error tampil).
     if (!_formKey.currentState!.validate()) return;
@@ -91,50 +194,6 @@ class _LoginScreenState extends State<LoginScreen> {
       _snack(e.message);
     } finally {
       if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  Future<void> _loginWithGoogle() async {
-    if (_googleLoading) return;
-    FocusScope.of(context).unfocus();
-    setState(() => _googleLoading = true);
-
-    try {
-      final account = await GoogleAuthService.instance.signIn();
-      if (!mounted) return;
-
-      // Pengguna menutup pilihan akun: tidak perlu pesan apa pun.
-      if (account == null) return;
-
-      final displayName = (account.displayName ?? '').trim();
-      UserSession.instance.register(
-        name: displayName.isEmpty ? account.email.split('@').first : displayName,
-        contact: account.email,
-      );
-      // TODO: kirim account.id / token ke server jika sudah ada backend.
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const MainShell()),
-      );
-    } on PlatformException catch (e) {
-      if (!mounted) return;
-      final text = '${e.code} ${e.message ?? ''}';
-      if (e.code == 'sign_in_canceled') return;
-      if (e.code == 'network_error') {
-        _snack(_t('Tidak ada koneksi internet.', 'No internet connection.'));
-      } else if (text.contains('ApiException: 10') ||
-          e.code == 'sign_in_failed') {
-        _snack(_t(
-          'Login Google belum dikonfigurasi. Periksa SHA-1 dan package name di Google Cloud.',
-          'Google sign-in is not configured yet. Check SHA-1 and package name in Google Cloud.',
-        ));
-      } else {
-        _snack('${_t('Gagal masuk dengan Google', 'Google sign-in failed')}: ${e.code}');
-      }
-    } catch (e) {
-      if (!mounted) return;
-      _snack(_t('Gagal masuk dengan Google', 'Google sign-in failed'));
-    } finally {
-      if (mounted) setState(() => _googleLoading = false);
     }
   }
 
@@ -234,8 +293,8 @@ class _LoginScreenState extends State<LoginScreen> {
                         padding: const EdgeInsets.only(left: 4, top: 4),
                         child: IconButton(
                           onPressed: _back,
-                          icon: const Icon(Icons.arrow_back,
-                              color: Colors.white),
+                          icon:
+                              const Icon(Icons.arrow_back, color: Colors.white),
                         ),
                       ),
                     ),
@@ -314,8 +373,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                 keyboardType: TextInputType.emailAddress,
                                 textInputAction: TextInputAction.next,
                                 validator: (v) => _tr(Validators.loginId(v)),
-                                style: TextStyle(
-                                    fontSize: 12, color: _textColor),
+                                style:
+                                    TextStyle(fontSize: 12, color: _textColor),
                                 decoration: _decoration('Email atau Username',
                                     Icons.person_outline),
                               ),
@@ -327,8 +386,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                 onFieldSubmitted: (_) => _login(),
                                 validator: (v) =>
                                     _tr(Validators.loginPassword(v)),
-                                style: TextStyle(
-                                    fontSize: 12, color: _textColor),
+                                style:
+                                    TextStyle(fontSize: 12, color: _textColor),
                                 decoration: _decoration(
                                   'Password',
                                   Icons.lock_outline,
@@ -363,7 +422,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                           fontSize: 11, color: _textColor)),
                                   const Spacer(),
                                   GestureDetector(
-                                    onTap: () {}, // TODO: lupa password
+                                    onTap: _forgotPassword,
                                     child: Text(
                                       L.t('Lupa password?'),
                                       style: TextStyle(
@@ -379,55 +438,6 @@ class _LoginScreenState extends State<LoginScreen> {
                               GradientButton(
                                 label: L.t('Masuk'),
                                 onPressed: _login,
-                              ),
-                              const SizedBox(height: 12),
-                              Row(
-                                children: [
-                                  Expanded(
-                                      child: Divider(color: _borderColor)),
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 12),
-                                    child: Text(L.t('Atau'),
-                                        style: TextStyle(
-                                            fontSize: 11, color: _textColor)),
-                                  ),
-                                  Expanded(
-                                      child: Divider(color: _borderColor)),
-                                ],
-                              ),
-                              const SizedBox(height: 12),
-                              SizedBox(
-                                width: double.infinity,
-                                height: 42,
-                                child: OutlinedButton.icon(
-                                  onPressed:
-                                      _googleLoading ? null : _loginWithGoogle,
-                                  style: OutlinedButton.styleFrom(
-                                    backgroundColor: _fieldBg,
-                                    foregroundColor: _isDark
-                                        ? AppPalette.darkText
-                                        : AppColors.textDark,
-                                    side: BorderSide(color: _borderColor),
-                                    shape: RoundedRectangleBorder(
-                                        borderRadius:
-                                            BorderRadius.circular(12)),
-                                  ),
-                                  icon: _googleLoading
-                                      ? const SizedBox(
-                                          width: 16,
-                                          height: 16,
-                                          child: CircularProgressIndicator(
-                                              strokeWidth: 2),
-                                        )
-                                      : const Text('G',
-                                          style: TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              color: Color(0xFF4285F4),
-                                              fontSize: 15)),
-                                  label: Text(L.t('Masuk dengan Google'),
-                                      style: const TextStyle(fontSize: 12)),
-                                ),
                               ),
                               const SizedBox(height: 14),
                               Row(
@@ -479,12 +489,16 @@ class _HeaderWaveClipper extends CustomClipper<Path> {
   Path getClip(Size size) {
     final path = Path()..lineTo(0, size.height - 28);
     path.quadraticBezierTo(
-      size.width * 0.28, size.height + 6,
-      size.width * 0.55, size.height - 22,
+      size.width * 0.28,
+      size.height + 6,
+      size.width * 0.55,
+      size.height - 22,
     );
     path.quadraticBezierTo(
-      size.width * 0.82, size.height - 48,
-      size.width, size.height - 20,
+      size.width * 0.82,
+      size.height - 48,
+      size.width,
+      size.height - 20,
     );
     path.lineTo(size.width, 0);
     path.close();
@@ -502,12 +516,16 @@ class _BackWaveClipper extends CustomClipper<Path> {
   Path getClip(Size size) {
     final path = Path()..lineTo(0, size.height - 34);
     path.quadraticBezierTo(
-      size.width * 0.25, size.height - 62,
-      size.width * 0.5, size.height - 30,
+      size.width * 0.25,
+      size.height - 62,
+      size.width * 0.5,
+      size.height - 30,
     );
     path.quadraticBezierTo(
-      size.width * 0.78, size.height + 4,
-      size.width, size.height - 12,
+      size.width * 0.78,
+      size.height + 4,
+      size.width,
+      size.height - 12,
     );
     path.lineTo(size.width, 0);
     path.close();

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../services/auth_service.dart'; 
+import '../services/auth_service.dart';
+import '../services/notification_service.dart';
 import '../models/app_settings.dart';
 import '../models/user_session.dart';
 import '../theme/app_theme.dart';
@@ -113,8 +114,8 @@ class SettingsScreen extends StatelessWidget {
         _MenuItem(
           icon: Icons.notifications_none,
           title: 'Notifikasi',
-          onTap: () => s.notifications = !s.notifications,
-          trailing: _notificationSwitch(s),
+          onTap: () => _setNotifications(context, s, !s.notifications),
+          trailing: _notificationSwitch(context, s),
         ),
         _MenuItem(
           icon: Icons.language,
@@ -173,14 +174,30 @@ class SettingsScreen extends StatelessWidget {
     ];
   }
 
-  Widget _notificationSwitch(AppSettings s) {
+  Widget _notificationSwitch(BuildContext context, AppSettings s) {
     return Transform.scale(
       scale: 0.8,
       child: Switch(
         value: s.notifications,
         activeTrackColor: AppColors.online,
         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        onChanged: (v) => s.notifications = v,
+        onChanged: (v) => _setNotifications(context, s, v),
+      ),
+    );
+  }
+
+  Future<void> _setNotifications(
+      BuildContext context, AppSettings settings, bool enabled) async {
+    settings.notifications = enabled;
+    if (!enabled) return;
+    final granted = await NotificationService.instance.requestPermission();
+    if (granted || !context.mounted) return;
+    settings.notifications = false;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(L.t(
+          'Izin notifikasi belum diberikan. Aktifkan izin Saga Tani di pengaturan HP.',
+        )),
       ),
     );
   }
@@ -236,7 +253,7 @@ class SettingsScreen extends StatelessWidget {
     );
     if (ok == true && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(L.t('Kata sandi berhasil diubah'))),
+        SnackBar(content: Text(L.t('Kata sandi berhasil disimpan'))),
       );
     }
   }
@@ -332,8 +349,7 @@ class SettingsScreen extends StatelessWidget {
                       ),
                     ),
                     child: selected
-                        ? Icon(Icons.check_rounded,
-                            size: 16, color: checkColor)
+                        ? Icon(Icons.check_rounded, size: 16, color: checkColor)
                         : null,
                   ),
                 ],
@@ -663,9 +679,8 @@ class SettingsScreen extends StatelessWidget {
                     child: Tr(
                       'Pengguna',
                       style: TextStyle(
-                        color: context.isDark
-                            ? AppPalette.darkBg
-                            : Colors.white,
+                        color:
+                            context.isDark ? AppPalette.darkBg : Colors.white,
                         fontSize: 9,
                       ),
                     ),
@@ -827,6 +842,8 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
   final _newController = TextEditingController();
   final _confirmController = TextEditingController();
   bool _hide = true;
+  bool _saving = false;
+  String? _errorText;
 
   @override
   void dispose() {
@@ -836,10 +853,32 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    // TODO: kirim sandi baru ke server jika sudah ada backend.
-    Navigator.of(context).pop(true);
+    setState(() {
+      _saving = true;
+      _errorText = null;
+    });
+    try {
+      await AuthService.instance.changePassword(
+        currentPassword: _oldController.text,
+        newPassword: _newController.text,
+      );
+      if (mounted) Navigator.of(context).pop(true);
+    } on AuthFailure catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _errorText = e.message;
+        _saving = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _errorText =
+            L.t('Gagal mengubah kata sandi. Periksa koneksi lalu coba lagi.');
+        _saving = false;
+      });
+    }
   }
 
   /// Menerjemahkan pesan error validator (null tetap null).
@@ -909,6 +948,16 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
                     ? null
                     : L.t('Konfirmasi sandi tidak sama'),
               ),
+              if (_errorText != null) ...[
+                const SizedBox(height: 10),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    _errorText!,
+                    style: TextStyle(color: Colors.red.shade700, fontSize: 11),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -922,14 +971,20 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
           ),
         ),
         TextButton(
-          onPressed: _submit,
-          child: Tr(
-            'Simpan',
-            style: TextStyle(
-              color: context.accent,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
+          onPressed: _saving ? null : _submit,
+          child: _saving
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Tr(
+                  'Simpan',
+                  style: TextStyle(
+                    color: context.accent,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
         ),
       ],
     );

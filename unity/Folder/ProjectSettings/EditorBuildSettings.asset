@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1045 &1
+EditorBuildSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Scenes:
+  - enabled: 1
+    path: Assets/Scenes/PraktikumUTS_KTM.unity
+    guid: 54c8b042d1998714d98a581a6e7b9e5b
+  - enabled: 0
+    path: Assets/Scenes/SampleScene.unity
+    guid: 4755b35b590504809a7525fd2109c2e2
+  - enabled: 0
+    path: Assets/Scenes/Praktikum1.unity
+    guid: 8cb80c2a71d4bd240a717ef3266e6971
+  - enabled: 0
+    path: Assets/Scenes/Praktikum2_ARMarker.unity
+    guid: 5af2d6652a1bc7e4a8a6792678c44d9a
+  - enabled: 0
+    path: Assets/Scenes/Praktikum3_RotasiObjek.unity
+    guid: 61a1e90b9786c4348a9e23be276941fb
+  - enabled: 0
+    path: Assets/Scenes/Praktikum4_InfoAudio.unity
+    guid: d0ea10a14aa78954695133b68546a3f9
+  - enabled: 0
+    path: Assets/Scenes/Praktikum5_PlaneDetection.unity
+    guid: 956168bbcc189ca428c62ac9376d85cd
+  - enabled: 0
+    path: Assets/_ARPortal/Scenes/Praktikum6_TapToPlace.unity
+    guid: 16dfaa2fe2873c34b86e0cb8bd41ba54
+  m_configObjects:
+    UnityEditor.XR.ARCore.ARCoreSettings: {fileID: 11400000, guid: 6ee72d15cf39dd748a13eac57397b9af, type: 2}
+    UnityEditor.XR.ARKit.ARKitSettings: {fileID: 11400000, guid: 0465d33c6aee55f44b0237db8b0e0259, type: 2}
+    com.unity.xr.arfoundation.simulation_settings: {fileID: 11400000, guid: c199e683398494f32b4cde18e73ab731, type: 2}
+    com.unity.xr.management.loader_settings: {fileID: 11400000, guid: 3fd4fc0127790db4bae83f7b77da8d45, type: 2}

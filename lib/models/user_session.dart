@@ -1,14 +1,13 @@
 import 'package:flutter/foundation.dart';
 
-/// Menyimpan data pengguna yang sedang masuk (nama, email, dan no. HP).
-/// Data diisi dari halaman Register / Login, lalu dibaca oleh Beranda dan Profil.
-/// Catatan: data hanya tersimpan selama aplikasi terbuka (belum ada database).
+/// Menyimpan data profil pengguna yang sedang masuk.
 class UserSession extends ChangeNotifier {
   UserSession._();
   static final UserSession instance = UserSession._();
 
   /// Dipasang oleh AuthService: menyimpan profil yang diubah ke Firebase.
-  static void Function(String name, String email, String phone)?
+  static Future<bool> Function(
+      String name, String email, String phone, String? currentPassword)?
       onProfileSaved;
 
   String _name = '';
@@ -44,6 +43,20 @@ class UserSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Memuat profil lengkap dari Firebase, termasuk email dan telepon terpisah.
+  void loadProfile({
+    required String name,
+    required String email,
+    required String phone,
+    required String contact,
+  }) {
+    _name = name.trim();
+    _email = email.trim();
+    _phone = phone.trim();
+    _contact = _email.isNotEmpty ? _email : contact.trim();
+    notifyListeners();
+  }
+
   /// Dipanggil saat masuk. Jika akunnya pernah didaftarkan, nama diambil dari
   /// pendaftaran; jika tidak, dipakai bagian depan email / username yang diketik.
   void login(String identifier) {
@@ -56,20 +69,29 @@ class UserSession extends ChangeNotifier {
   }
 
   /// Dipanggil dari halaman Akun saat "Simpan Perubahan" ditekan.
-  void updateProfile({
+  Future<bool> updateProfile({
     required String name,
     required String email,
     required String phone,
-  }) {
+    String? currentPassword,
+  }) async {
     final n = name.trim();
     final e = email.trim();
     final p = phone.trim();
-    if (n.isNotEmpty) _name = n;
-    _email = e;
+    if (n.isEmpty) throw ArgumentError('Nama tidak boleh kosong.');
+
+    final save = onProfileSaved;
+    if (save == null) {
+      throw StateError('Penyimpanan profil belum terhubung.');
+    }
+    final emailChangePending = await save(n, e, p, currentPassword);
+
+    _name = n;
+    _email = emailChangePending ? _email : e;
     _phone = p;
-    _contact = e.isNotEmpty ? e : p;
+    _contact = _email.isNotEmpty ? _email : p;
     notifyListeners();
-    onProfileSaved?.call(_name, _email, _phone);
+    return emailChangePending;
   }
 
   /// Dipanggil saat keluar dari akun.

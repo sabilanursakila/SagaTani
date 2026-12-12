@@ -46,3 +46,17 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Unity caches, generated binaries and installed dependencies
+/android/unityLibrary/build/
+/android/unityLibrary/symbols/
+/android/unityLibrary/src/main/jniLibs/*/libil2cpp.so
+/functions/node_modules/
+/unity/Folder/Library/
+/unity/Folder/Builds/
+/unity/Folder/Logs/
+/unity/Folder/UserSettings/
+/unity/Folder/Temp/
+/unity/Folder/obj/
+/unity/Folder/*.csproj
+/unity/Folder/*.sln

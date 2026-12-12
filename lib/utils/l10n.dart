@@ -26,6 +26,20 @@ class L {
     'Aktivitas terbaru perangkat': 'Latest device activity',
     'Pemberitahuan terbaru': 'Recent notifications',
     'Belum ada notifikasi': 'No notifications yet',
+    'Firebase menolak perintah. Periksa aturan akses dan tautan perangkat.':
+        'Firebase rejected the command. Check access rules and device linking.',
+    'Firebase belum mengonfirmasi perintah. Periksa koneksi.':
+        'Firebase has not confirmed the command. Check the connection.',
+    'Perintah gagal dikirim ke Firebase. Coba lagi.':
+        'Could not send the command to Firebase. Try again.',
+    'Hubungkan perangkat terlebih dahulu sebelum mengirim perintah.':
+        'Connect a device before sending commands.',
+    'Izin notifikasi belum diberikan. Aktifkan izin Saga Tani di pengaturan HP.':
+        'Notification permission was not granted. Enable Saga Tani notifications in your phone settings.',
+    'Gagal mengubah kata sandi. Periksa koneksi lalu coba lagi.':
+        'Could not change the password. Check your connection and try again.',
+    'Kata sandi berhasil disimpan': 'Password saved successfully',
+    'Buat Kata Sandi': 'Create a Password',
     'Scan': 'Scan',
     'Scan Perangkat': 'Scan Device',
     'Arahkan kamera ke QR perangkat': 'Point the camera at the device QR code',
@@ -163,6 +177,14 @@ class L {
     'Kamu perlu masuk lagi untuk memakai aplikasi.':
         'You need to log in again to use the app.',
     'Ubah Kata Sandi': 'Change Password',
+    'Verifikasi email': 'Verify email',
+    'Sandi saat ini': 'Current password',
+    'Sandi saat ini wajib diisi': 'Current password is required',
+    'Lanjutkan': 'Continue',
+    'Menyimpan...': 'Saving...',
+    'Gagal menyimpan perubahan profil': 'Could not save profile changes',
+    'Tautan verifikasi dikirim. Buka tautan lalu buka kembali aplikasi untuk memakai email baru.':
+        'Verification link sent. Open the link, then reopen the app to use the new email.',
     'Sandi lama': 'Old password',
     'Sandi baru': 'New password',
     'Konfirmasi sandi baru': 'Confirm new password',
@@ -176,7 +198,8 @@ class L {
     'Perangkat saya tidak terhubung': 'My device is not connected',
     'Pastikan perangkat menyala dan berada dalam jangkauan Wi-Fi. Coba matikan lalu nyalakan kembali perangkat.':
         'Make sure the device is on and within Wi-Fi range. Try turning it off and on again.',
-    'Bagaimana mengganti suara pengusir?': 'How do I change the repelling sound?',
+    'Bagaimana mengganti suara pengusir?':
+        'How do I change the repelling sound?',
     'Buka Beranda, pilih bagian Pemilihan Suara, lalu pilih suara yang diinginkan atau Mode Acak.':
         'Open Home, go to Sound Selection, then choose the sound you want or Random Mode.',
     'Apa bedanya mode Otomatis dan Manual?':
@@ -195,7 +218,6 @@ class L {
     'Masuk': 'Log In',
     'Atau': 'Or',
     'atau': 'or',
-    'Masuk dengan Google': 'Log in with Google',
     'Belum punya akun ? ': "Don't have an account? ",
     'Daftar sekarang': 'Sign up now',
     'Daftar Akun': 'Create Account',
@@ -217,7 +239,8 @@ class L {
     'Solusi Pertanian': 'Farming Solutions',
     'Kelola aktivitas dan dapatkan rekomendasi terbaik untuk hasil panen Anda.':
         'Manage activities and get the best recommendations for your harvest.',
-    'Bersama Saga Tani,\nPanen Melimpah!': 'Together with Saga Tani,\nAbundant Harvest!',
+    'Bersama Saga Tani,\nPanen Melimpah!':
+        'Together with Saga Tani,\nAbundant Harvest!',
     'Mari berkolaborasi demi hasil tani yang lebih maksimal.':
         "Let's collaborate for a better harvest.",
     'Lewati': 'Skip',

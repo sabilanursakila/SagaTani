@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../models/device_state.dart';
 import '../widgets/app_bottom_nav.dart';
 import 'device_detail_screen.dart';
 import 'device_list_screen.dart';
@@ -24,6 +25,34 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   int _index = 0;
+  int _shownControlErrorRevision = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    DeviceState.instance.addListener(_onDeviceStateChanged);
+  }
+
+  @override
+  void dispose() {
+    DeviceState.instance.removeListener(_onDeviceStateChanged);
+    super.dispose();
+  }
+
+  void _onDeviceStateChanged() {
+    final device = DeviceState.instance;
+    if (device.controlErrorRevision <= _shownControlErrorRevision) return;
+    _shownControlErrorRevision = device.controlErrorRevision;
+    final message = device.lastControlError;
+    if (message == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(message)));
+    });
+  }
 
   /// Riwayat tab yang pernah dibuka (yang terakhir = tab sebelumnya).
   final List<int> _riwayatNavigasi = [];

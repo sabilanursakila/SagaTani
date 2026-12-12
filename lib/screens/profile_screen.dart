@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/user_session.dart';
+import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/l10n.dart';
+import '../utils/validators.dart';
 import '../widgets/tr.dart';
 
 const _hijauMuda = Color(0xFF1B8F5A);
@@ -127,6 +129,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   final _nameC = TextEditingController();
   final _emailC = TextEditingController();
   final _phoneC = TextEditingController();
+  bool _saving = false;
 
   @override
   void initState() {
@@ -146,7 +149,37 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     super.dispose();
   }
 
-  void _simpan() {
+  Future<String?> _mintaSandiSaatIni() async {
+    final controller = TextEditingController();
+    final password = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(L.t('Verifikasi email')),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          obscureText: true,
+          decoration: InputDecoration(labelText: L.t('Sandi saat ini')),
+          onSubmitted: (value) => Navigator.pop(dialogContext, value),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(L.t('Batal')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text),
+            child: Text(L.t('Lanjutkan')),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    return password;
+  }
+
+  Future<void> _simpan() async {
+    if (_saving) return;
     FocusScope.of(context).unfocus();
 
     if (_nameC.text.trim().isEmpty) {
@@ -156,17 +189,60 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       return;
     }
 
-    UserSession.instance.updateProfile(
-      name: _nameC.text.trim(),
-      email: _emailC.text.trim(),
-      phone: _phoneC.text.trim(),
-    );
+    final email = _emailC.text.trim();
+    if (email.isNotEmpty && Validators.loginId(email) != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(L.t('Format email tidak valid'))),
+      );
+      return;
+    }
 
-    final messenger = ScaffoldMessenger.of(context);
-    Navigator.of(context).pop();
-    messenger.showSnackBar(
-      SnackBar(content: Text(L.t('Perubahan berhasil disimpan'))),
-    );
+    String? currentPassword;
+    final oldEmail = UserSession.instance.email.trim().toLowerCase();
+    if (email.isNotEmpty &&
+        email.toLowerCase() != oldEmail &&
+        AuthService.instance.currentUserUsesPassword) {
+      currentPassword = await _mintaSandiSaatIni();
+      if (currentPassword == null) return;
+      if (currentPassword.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(L.t('Sandi saat ini wajib diisi'))),
+        );
+        return;
+      }
+    }
+
+    setState(() => _saving = true);
+    try {
+      final emailChangePending = await UserSession.instance.updateProfile(
+        name: _nameC.text.trim(),
+        email: email,
+        phone: _phoneC.text.trim(),
+        currentPassword: currentPassword,
+      );
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      Navigator.of(context).pop();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(L.t(emailChangePending
+              ? 'Tautan verifikasi dikirim. Buka tautan lalu buka kembali aplikasi untuk memakai email baru.'
+              : 'Perubahan berhasil disimpan')),
+        ),
+      );
+    } on AuthFailure catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(L.t('Gagal menyimpan perubahan profil'))),
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   @override
@@ -285,8 +361,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     urutan: 3,
                     child: _TombolUtama(
                       icon: Icons.check_rounded,
-                      teks: 'Simpan Perubahan',
-                      onTap: _simpan,
+                      teks: _saving ? 'Menyimpan...' : 'Simpan Perubahan',
+                      onTap: _saving ? () {} : _simpan,
                     ),
                   ),
                 ],
